@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Методы автоматической классификации — Задача 1</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #0a111b;
+      --bg-2: #0f1724;
+      --panel: rgba(16, 24, 38, 0.9);
+      --panel-soft: rgba(22, 32, 50, 0.86);
+      --panel-strong: rgba(10, 17, 28, 0.96);
+      --line: rgba(255, 255, 255, 0.08);
+      --line-soft: rgba(255, 255, 255, 0.05);
+      --text: #eef4ff;
+      --muted: #9dafcb;
+      --blue: #68b7ff;
+      --orange: #f2ad3f;
+      --pink: #f26a83;
+      --green: #57d8a4;
+      --shadow: 0 22px 60px rgba(0, 0, 0, 0.35);
+      --radius-xl: 28px;
+      --radius-lg: 22px;
+      --radius-md: 18px;
+      --radius-sm: 14px;
+      --sidebar-width: 112px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(104, 183, 255, 0.08), transparent 24%),
+        radial-gradient(circle at bottom right, rgba(242, 109, 131, 0.06), transparent 22%),
+        linear-gradient(180deg, #050b13 0%, #09111c 36%, #0b1320 100%);
+    }
+
+    .app {
+      max-width: 1680px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 14px 12px;
+      border-radius: 26px;
+      background: linear-gradient(180deg, rgba(18,28,45,0.96), rgba(12,19,31,0.96));
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      z-index: 20;
+    }
+
+    .side-btn {
+      width: 100%;
+      min-height: 68px;
+      border: 1px solid transparent;
+      border-radius: 18px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: .18s ease;
+      font-size: 11px;
+      padding: 8px 6px;
+      opacity: .9;
+    }
+
+    .side-btn .ico {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.06);
+      font-size: 16px;
+    }
+
+    .side-btn:hover,
+    .side-btn.active {
+      opacity: 1;
+      background: rgba(104, 183, 255, 0.1);
+      border-color: rgba(104, 183, 255, 0.18);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+
+    .side-btn.active .ico {
+      background: rgba(104, 183, 255, 0.18);
+      border-color: rgba(104, 183, 255, 0.22);
+      color: var(--blue);
+    }
+
+    .content { display: grid; gap: 22px; }
+
+    .glass {
+      background: linear-gradient(180deg, var(--panel), var(--panel-soft));
+      border: 1px solid var(--line);
+      border-radius: var(--radius-xl);
+      box-shadow: var(--shadow);
+    }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 18px;
+      padding: 20px;
+      align-items: stretch;
+    }
+
+    .hero, .action-panel, .card {
+      border-radius: 22px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--line-soft);
+    }
+
+    .hero {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      min-height: 136px;
+      padding: 18px;
+    }
+
+    .hero-logo {
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      display: grid;
+      place-items: center;
+      font-size: 30px;
+      color: var(--blue);
+      background: rgba(104,183,255,0.12);
+      border: 1px solid rgba(104,183,255,0.14);
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 34px;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.5;
+      max-width: 760px;
+    }
+
+    .action-panel {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .action-btn, .btn, .tab-btn {
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      transition: .18s ease;
+      cursor: pointer;
+    }
+
+    .action-btn {
+      min-height: 84px;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 16px 18px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .action-btn span { font-size: 24px; }
+    .action-btn.primary, .btn.primary, .tab-btn.active {
+      background: linear-gradient(135deg, rgba(104,183,255,0.96), rgba(84,160,255,0.94));
+      color: #08111b;
+      font-weight: 700;
+      border-color: transparent;
+    }
+    .action-btn.wide { grid-column: 1 / -1; }
+    .action-btn:hover, .btn:hover, .tab-btn:hover { transform: translateY(-1px); }
+
+    .section {
+      padding: 22px;
+      scroll-margin-top: 18px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .section-head h2, .section-head h3 { margin: 0; }
+    .sub {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      margin-top: 6px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stats, .controls {
+      display: grid;
+      gap: 14px;
+    }
+    .stats { grid-template-columns: repeat(4, 1fr); margin-bottom: 16px; }
+    .controls { grid-template-columns: repeat(4, 1fr); }
+
+    .stat {
+      padding: 18px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.035);
+      border: 1px solid var(--line-soft);
+    }
+    .stat-label { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+    .stat-value { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    textarea { min-height: 180px; resize: vertical; }
+
+    .grid-main, .split-layout, .centroid-layout, .summary-layout {
+      display: grid;
+      gap: 22px;
+    }
+    .grid-main { grid-template-columns: 1.18fr 0.82fr; }
+    .split-layout, .centroid-layout, .summary-layout { grid-template-columns: 1fr 1fr; }
+    .stack { display: grid; gap: 22px; }
+
+    .card { padding: 18px; }
+
+    .table-wrap {
+      overflow: auto;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.03);
+    }
+
+    table {
+      width: 100%;
+      min-width: 520px;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      font-size: 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: rgba(255,255,255,0.05);
+      color: rgba(255,255,255,0.92);
+      z-index: 1;
+    }
+
+    td input {
+      min-width: 62px;
+      border-radius: 12px;
+      padding: 9px 10px;
+    }
+
+    .toolbar { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn, .tab-btn { padding: 11px 14px; border-radius: 14px; font-size: 14px; }
+
+    .range-list, .weight-grid, .object-sections, .explanation { display: grid; gap: 12px; }
+    .weight-grid.compact { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .weight-grid.compact .weight-item { padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,0.03); }
+    .weight-grid.compact .weight-head { margin-bottom: 8px; font-size: 13px; }
+    .weight-mini-value { color: var(--blue); font-weight: 700; font-size: 12px; }
+
+    .range-item, .weight-item, .object-card, .class-block, .note-box {
+      border-radius: 18px;
+      padding: 14px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--line-soft);
+    }
+
+    .range-item { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      display: inline-block;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    .canvas-box { position: relative; height: 310px; }
+    .canvas-box.small { height: 270px; }
+
+    .method-nav {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .object-card-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .formula {
+      font-family: Consolas, monospace;
+      font-size: 14px;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(104,183,255,0.08);
+      border: 1px solid rgba(104,183,255,0.12);
+      margin-bottom: 14px;
+      overflow: auto;
+    }
+
+    .class-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .mono {
+      font-family: Consolas, monospace;
+      white-space: pre-wrap;
+      font-size: 13px;
+      line-height: 1.6;
+      color: rgba(255,255,255,0.92);
+    }
+
+    .summary-line {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(104,183,255,0.1);
+      border: 1px solid rgba(104,183,255,0.14);
+      font-weight: 700;
+    }
+
+    .note-box {
+      font-size: 14px;
+      line-height: 1.65;
+      color: rgba(255,255,255,0.92);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-left: 8px;
+      border: 1px solid transparent;
+    }
+
+    .helper {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 1380px) {
+      .topbar, .grid-main, .split-layout, .centroid-layout, .summary-layout { grid-template-columns: 1fr; }
+      .stats, .controls { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (max-width: 980px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static;
+        flex-direction: row;
+        overflow: auto;
+      }
+      .side-btn { min-width: 96px; }
+    }
+
+    @media (max-width: 760px) {
+      .app { padding: 14px; }
+      .hero { flex-direction: column; align-items: flex-start; }
+      .stats, .controls, .action-panel { grid-template-columns: 1fr; }
+      .hero h1 { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="shell">
+      <aside class="sidebar" id="sidebarNav">
+        <button class="side-btn active" data-target="section-home"><span class="ico">⌂</span><span>Главная</span></button>
+        <button class="side-btn" data-target="section-params"><span class="ico">⚙</span><span>Параметры</span></button>
+        <button class="side-btn" data-target="section-data"><span class="ico">▦</span><span>Данные</span></button>
+        <button class="side-btn" data-target="section-split"><span class="ico">⟂</span><span>Разбиение</span></button>
+        <button class="side-btn" data-target="section-centroids"><span class="ico">◎</span><span>Центры</span></button>
+        <button class="side-btn" data-target="section-methods"><span class="ico">∑</span><span>Методы</span></button>
+        <button class="side-btn" data-target="section-summary"><span class="ico">◔</span><span>Сводка</span></button>
+      </aside>
+
+      <main class="content">
+        <section class="glass topbar" id="section-home">
+          <div class="hero">
+            <div class="hero-logo">✦</div>
+            <div>
+              <h1>Методы автоматической классификации</h1>
+              <p>Полная реализация решения задачи 1. Интерфейс переведен на темный аккуратный стиль, боковая панель стабилизирована, а в каждом методе теперь рассчитываются сразу все новые объекты: M1, M2, M3.</p>
+            </div>
+          </div>
+
+          <div class="action-panel">
+            <button class="action-btn" id="loadExampleBtn"><span>↺</span>Загрузить задачу 1</button>
+            <button class="action-btn primary" id="calculateBtn"><span>▶</span>Пересчитать</button>
+            <button class="action-btn" id="exportBtn"><span>⇩</span>Экспорт JSON</button>
+            <button class="action-btn wide" id="focusMethodsBtn"><span>∑</span>Перейти к методам</button>
+          </div>
+        </section>
+
+        <section class="glass section" id="section-params">
+          <div class="section-head">
+            <div>
+              <h2>Параметры решения</h2>
+              <div class="sub">По умолчанию загружена задача 1, но ниже можно менять число признаков, число классов, признак деления и выбранный объект для графика.</div>
+            </div>
+            <div class="pill">Режим: редактируемые параметры</div>
+          </div>
+
+          <div class="stats">
+            <div class="stat"><div class="stat-label">Количество объектов</div><div class="stat-value" id="statObjects">9</div></div>
+            <div class="stat"><div class="stat-label">Количество новых объектов</div><div class="stat-value" id="statNewObjects">3</div></div>
+            <div class="stat"><div class="stat-label">Количество признаков</div><div class="stat-value" id="statFeatures">5</div></div>
+            <div class="stat"><div class="stat-label">Количество классов</div><div class="stat-value" id="statClasses">3</div></div>
+          </div>
+
+          <div class="controls">
+            <div>
+              <label for="featureCount">Число признаков</label>
+              <select id="featureCount">
+                <option value="4">4</option>
+                <option value="5" selected>5</option>
+                <option value="6">6</option>
+              </select>
+            </div>
+            <div>
+              <label for="classCount">Число классов</label>
+              <select id="classCount">
+                <option value="2">2</option>
+                <option value="3" selected>3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+            <div>
+              <label for="dividerFeature">Признак деления</label>
+              <select id="dividerFeature"></select>
+            </div>
+            <div>
+              <label for="selectedObjectTop">Объект для графика</label>
+              <select id="selectedObjectTop"></select>
+            </div>
+          </div>
+        </section>
+
+        <section class="grid-main" id="section-data">
+          <div class="glass section">
+            <div class="section-head">
+              <div>
+                <h3>Исходные данные — задача 1</h3>
+                <div class="sub">Можно редактировать значения прямо в таблице. По умолчанию загружены данные первой задачи.</div>
+              </div>
+            </div>
+            <div class="table-wrap" id="sourceTableWrap"></div>
+            <div class="toolbar">
+              <button class="btn" id="addSourceRowBtn">Добавить строку</button>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="glass section">
+              <div class="section-head">
+                <div>
+                  <h3>Новые объекты</h3>
+                  <div class="sub">M1, M2, M3 можно менять. Для классификации используются признаки без признака деления.</div>
+                </div>
+              </div>
+              <div class="table-wrap" id="newTableWrap"></div>
+              <div class="toolbar">
+                <button class="btn" id="addNewRowBtn">Добавить объект</button>
+              </div>
+            </div>
+
+            <div class="glass section">
+              <div class="section-head">
+                <div>
+                  <h3>Управление набором данных</h3>
+                  <div class="sub">Быстрые действия для возврата к задаче 1 и пересчета результатов.</div>
+                </div>
+              </div>
+              <div class="note-box">
+                Сейчас загружен учебный пример для первой задачи. Можно менять параметры сверху, редактировать таблицы, настраивать веса и сразу смотреть, как меняются результаты классификации.
+              </div>
+              <div class="toolbar">
+                <button class="btn" id="resetBtn">Вернуть задачу 1</button>
+                <button class="btn primary" id="calculateBtnInline">Пересчитать</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="glass section" id="section-split">
+          <div class="section-head">
+            <div>
+              <h2>Разбиение по признаку X5</h2>
+              <div class="sub">Для задачи 1 максимальное значение X5 равно 90, значит диапазон при 3 классах равен 30. Объекты распределяются по трем интервалам. fileciteturn2file0</div>
+            </div>
+          </div>
+
+          <div class="split-layout">
+            <div class="card">
+              <h3 style="margin-top:0;">Интервалы классов</h3>
+              <div class="range-list" id="rangesBox"></div>
+            </div>
+
+            <div class="card">
+              <h3 style="margin-top:0;">Распределение объектов</h3>
+              <div class="canvas-box small"><canvas id="splitChart"></canvas></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="glass section" id="section-centroids">
+          <div class="section-head">
+            <div>
+              <h2>Центры тяжести классов и веса метода 2</h2>
+              <div class="sub">Центры вычисляются только по признакам X1–X4, потому что X5 используется как признак разбиения классов.</div>
+            </div>
+          </div>
+
+          <div class="centroid-layout">
+            <div class="card">
+              <h3 style="margin-top:0;">Профили центров тяжести</h3>
+              <div class="canvas-box"><canvas id="radarChart"></canvas></div>
+            </div>
+
+            <div class="card">
+              <h3 style="margin-top:0;">Веса для метода 2</h3>
+              <div class="sub">Компактная настройка влияния X1–X4.</div>
+              <div class="weight-grid compact" id="weightsBox"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="glass section" id="section-methods">
+          <div class="section-head">
+            <div>
+              <h2>Расчеты по 5 методам</h2>
+              <div class="sub">В каждом методе показаны вычисления сразу для всех объектов M1, M2, M3.</div>
+            </div>
+          </div>
+
+          <div class="method-nav" id="methodTabs"></div>
+
+          <div class="summary-layout">
+            <div class="card">
+              <h3 id="methodTitle">Метод 1</h3>
+              <div class="sub">Пошаговые вычисления для M1, M2, M3</div>
+              <div class="formula" id="methodFormula"></div>
+              <div class="object-sections" id="methodObjects"></div>
+            </div>
+
+            <div class="stack">
+              <div class="card">
+                <h3 style="margin-top:0;">Сравнение результатов</h3>
+                <div class="sub">График для выбранного объекта в активном методе</div>
+                <div style="margin-bottom:12px;">
+                  <label for="selectedObject">Показывать график для объекта</label>
+                  <select id="selectedObject"></select>
+                </div>
+                <div class="canvas-box small"><canvas id="methodChart"></canvas></div>
+              </div>
+              <div class="note-box" id="methodNote"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="summary-layout" id="section-summary">
+          <div class="glass section">
+            <div class="section-head">
+              <div>
+                <h2>Сводка классификации</h2>
+                <div class="sub">Итоговый класс определяется большинством голосов пяти методов.</div>
+              </div>
+            </div>
+            <div class="table-wrap" id="summaryTableWrap"></div>
+          </div>
+
+          <div class="glass section">
+            <div class="section-head">
+              <div>
+                <h2>Что исправлено</h2>
+                <div class="sub">Темный фон, аккуратные блоки, более стабильная навигация и полные расчеты для задачи 1.</div>
+              </div>
+            </div>
+            <div class="note-box">
+              • Убран фоновый интерьер и заменен на темный градиент.<br>
+              • Блоки стали более собранными и визуально спокойными.<br>
+              • Боковая панель переписана на стабильную навигацию по секциям с подсветкой активного блока по скроллу.<br>
+              • В каждом методе теперь рассчитываются все три объекта: M1, M2, M3.<br>
+              • По умолчанию загружена и решается именно задача 1. fileciteturn2file0
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const COLORS = {
+      A: '#68b7ff',
+      B: '#f2ad3f',
+      C: '#f26a83',
+      D: '#9f8bff',
+      E: '#57d8a4'
+    };
+
+    const CLASS_NAMES = ['A', 'B', 'C', 'D', 'E'];
+    const METHOD_CONFIG = {
+      method1: { title: 'Метод 1: Расстояние до центров тяжести', formula: 'ρ(M, A) = √Σ(xᵢ(M) − xᵢ(A))²', note: 'Чем меньше расстояние до центра тяжести, тем ближе объект к классу.', mode: 'min' },
+      method2: { title: 'Метод 2: Взвешенное расстояние', formula: 'ρʷ(M, A) = √Σ dᵢ·(xᵢ(M) − xᵢ(A))²', note: 'Веса dᵢ усиливают влияние отдельных признаков.', mode: 'min' },
+      method3: { title: 'Метод 3: Скалярное произведение', formula: 'β(M, A) = Σ xᵢ(M)·xᵢ(A)', note: 'Чем больше скалярное произведение, тем ближе объект к профилю класса.', mode: 'max' },
+      method4: { title: 'Метод 4: Корреляционный метод', formula: 'r(M, A) = β(M, A) − [ΣM · ΣA] / n', note: 'Корреляция учитывает сонаправленность с поправкой на сумму координат.', mode: 'max' },
+      method5: { title: 'Метод 5: Угол между векторами', formula: 'cos φ(M, A) = β / (‖M‖·‖A‖)', note: 'Чем больше cos φ, тем меньше угол между векторами и выше сходство.', mode: 'max' }
+    };
+
+    const TASK1_SOURCE = [
+      { id: '1', X1: 8, X2: 5, X3: 6, X4: 1, X5: 10 },
+      { id: '2', X1: 5, X2: 6, X3: 1, X4: 2, X5: 40 },
+      { id: '3', X1: 2, X2: 1, X3: 2, X4: 6, X5: 80 },
+      { id: '4', X1: 7, X2: 4, X3: 8, X4: 1, X5: 20 },
+      { id: '5', X1: 3, X2: 3, X3: 5, X4: 9, X5: 80 },
+      { id: '6', X1: 9, X2: 3, X3: 7, X4: 1, X5: 10 },
+      { id: '7', X1: 6, X2: 8, X3: 2, X4: 5, X5: 50 },
+      { id: '8', X1: 4, X2: 7, X3: 0, X4: 5, X5: 40 },
+      { id: '9', X1: 4, X2: 2, X3: 5, X4: 7, X5: 90 },
+    ];
+
+    const TASK1_NEW = [
+      { id: 'M1', X1: 6, X2: 6, X3: 0, X4: 3 },
+      { id: 'M2', X1: 6, X2: 2, X3: 5, X4: 1 },
+      { id: 'M3', X1: 2, X2: 2, X3: 2, X4: 7 },
+    ];
+
+    let state = {
+      featureCount: 5,
+      classCount: 3,
+      dividerFeature: 'X5',
+      selectedObject: 'M1',
+      selectedMethod: 'method1',
+      sourceRows: structuredClone(TASK1_SOURCE),
+      newRows: structuredClone(TASK1_NEW),
+      weights: { X1: 0.25, X2: 0.25, X3: 0.25, X4: 0.25 }
+    };
+
+    let splitChart, radarChart, methodChart;
+    const el = (id) => document.getElementById(id);
+    const n = (v) => Number.isFinite(Number(v)) ? Number(v) : 0;
+    const f4 = (v) => Number(v).toFixed(4);
+    const metricFeatures = () => ['X1', 'X2', 'X3', 'X4'];
+
+    function badge(className) {
+      const color = COLORS[className] || '#fff';
+      return `<span class="badge" style="background:${color}22;color:${color};border-color:${color}55;">Класс ${className}</span>`;
+    }
+
+    function classifyByDivider(rows) {
+      const maxValue = Math.max(...rows.map(r => n(r.X5)), 0);
+      const step = maxValue / state.classCount || 1;
+      return rows.map(row => {
+        const value = n(row.X5);
+        let idx = Math.ceil(value / step) - 1;
+        if (value === 0) idx = 0;
+        idx = Math.max(0, Math.min(state.classCount - 1, idx));
+        return { ...row, classIndex: idx, className: CLASS_NAMES[idx] };
+      });
+    }
+
+    function centroids(classified) {
+      return Array.from({ length: state.classCount }, (_, index) => {
+        const rows = classified.filter(r => r.classIndex === index);
+        const centroid = {};
+        metricFeatures().forEach(f => centroid[f] = rows.length ? rows.reduce((sum, row) => sum + n(row[f]), 0) / rows.length : 0);
+        return { classIndex: index, className: CLASS_NAMES[index], rows, size: rows.length, centroid };
+      });
+    }
+
+    function normalizedWeights() {
+      const total = metricFeatures().reduce((sum, f) => sum + n(state.weights[f] || 0), 0) || 1;
+      const out = {};
+      metricFeatures().forEach(f => out[f] = n(state.weights[f] || 0) / total);
+      return out;
+    }
+
+    function euclidean(obj, centroid) {
+      const parts = metricFeatures().map(f => {
+        const diff = n(obj[f]) - n(centroid[f]);
+        return { feature: f, diff, value: diff * diff };
+      });
+      const raw = parts.reduce((s, p) => s + p.value, 0);
+      return { score: Math.sqrt(raw), raw, parts };
+    }
+
+    function weightedDistance(obj, centroid, weights) {
+      const parts = metricFeatures().map(f => {
+        const diff = n(obj[f]) - n(centroid[f]);
+        const weight = n(weights[f]);
+        return { feature: f, diff, weight, value: weight * diff * diff };
+      });
+      const raw = parts.reduce((s, p) => s + p.value, 0);
+      return { score: Math.sqrt(raw), raw, parts };
+    }
+
+    function dotProduct(obj, centroid) {
+      const parts = metricFeatures().map(f => ({ feature: f, left: n(obj[f]), right: n(centroid[f]), value: n(obj[f]) * n(centroid[f]) }));
+      return { score: parts.reduce((s, p) => s + p.value, 0), parts };
+    }
+
+    function correlation(obj, centroid) {
+      const beta = dotProduct(obj, centroid).score;
+      const sumM = metricFeatures().reduce((s, f) => s + n(obj[f]), 0);
+      const sumC = metricFeatures().reduce((s, f) => s + n(centroid[f]), 0);
+      return { score: beta - (sumM * sumC) / metricFeatures().length, beta, sumM, sumC };
+    }
+
+    function cosine(obj, centroid) {
+      const beta = dotProduct(obj, centroid).score;
+      const normM = Math.sqrt(metricFeatures().reduce((s, f) => s + n(obj[f]) ** 2, 0));
+      const normC = Math.sqrt(metricFeatures().reduce((s, f) => s + n(centroid[f]) ** 2, 0));
+      const denom = normM * normC;
+      return { score: denom ? beta / denom : 0, beta, normM, normC };
+    }
+
+    function bestScore(scores, mode) {
+      return scores.reduce((best, item) => {
+        if (!best) return item;
+        if (mode === 'min') return item.score < best.score ? item : best;
+        return item.score > best.score ? item : best;
+      }, null);
+    }
+
+    function computeAll() {
+      const classified = classifyByDivider(state.sourceRows);
+      const models = centroids(classified);
+      const weights = normalizedWeights();
+
+      const results = state.newRows.map(obj => {
+        const method1 = models.map(model => ({ className: model.className, ...euclidean(obj, model.centroid) }));
+        const method2 = models.map(model => ({ className: model.className, ...weightedDistance(obj, model.centroid, weights) }));
+        const method3 = models.map(model => ({ className: model.className, ...dotProduct(obj, model.centroid) }));
+        const method4 = models.map(model => ({ className: model.className, ...correlation(obj, model.centroid) }));
+        const method5 = models.map(model => ({ className: model.className, ...cosine(obj, model.centroid) }));
+        const winners = {
+          method1: bestScore(method1, 'min')?.className,
+          method2: bestScore(method2, 'min')?.className,
+          method3: bestScore(method3, 'max')?.className,
+          method4: bestScore(method4, 'max')?.className,
+          method5: bestScore(method5, 'max')?.className,
+        };
+        const votes = {};
+        Object.values(winners).forEach(name => votes[name] = (votes[name] || 0) + 1);
+        const finalClass = Object.entries(votes).sort((a, b) => b[1] - a[1])[0]?.[0] || 'A';
+        return { id: obj.id, object: obj, scores: { method1, method2, method3, method4, method5 }, winners, finalClass };
+      });
+
+      const maxValue = Math.max(...state.sourceRows.map(r => n(r.X5)), 0);
+      const step = maxValue / state.classCount || 1;
+      const ranges = Array.from({ length: state.classCount }, (_, i) => ({ className: CLASS_NAMES[i], start: i * step, end: (i + 1) * step }));
+      return { classified, models, results, ranges, weights };
+    }
+
+    function renderSourceTable() {
+      const features = Array.from({ length: state.featureCount }, (_, i) => `X${i + 1}`);
+      el('sourceTableWrap').innerHTML = `
+        <table>
+          <thead><tr><th>id</th>${features.map(f => `<th>${f}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${state.sourceRows.map((row, rowIndex) => `<tr><td>${row.id}</td>${features.map(f => `<td><input type="number" value="${n(row[f])}" data-type="source" data-row="${rowIndex}" data-feature="${f}" /></td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    function renderNewTable() {
+      const features = metricFeatures();
+      el('newTableWrap').innerHTML = `
+        <table>
+          <thead><tr><th>id</th>${features.map(f => `<th>${f}</th>`).join('')}</tr></thead>
+          <tbody>
+            ${state.newRows.map((row, rowIndex) => `<tr><td>${row.id}</td>${features.map(f => `<td><input type="number" value="${n(row[f])}" data-type="new" data-row="${rowIndex}" data-feature="${f}" /></td>`).join('')}</tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    function renderRanges(ranges, data) {
+      const members = {};
+      data.classified.forEach(row => {
+        if (!members[row.className]) members[row.className] = [];
+        members[row.className].push(row.id);
+      });
+      el('rangesBox').innerHTML = ranges.map(range => `
+        <div class="range-item">
+          <div><span class="dot" style="background:${COLORS[range.className]}"></span>Класс ${range.className}</div>
+          <div>${f4(range.start)} — ${f4(range.end)} | { ${members[range.className]?.join(', ') || ''} }</div>
+        </div>`).join('');
+    }
+
+    function renderWeightsBox(weights) {
+      el('weightsBox').innerHTML = metricFeatures().map(f => `
+        <div class="weight-item">
+          <div class="weight-head"><strong>${f}</strong><span class="weight-mini-value">${f4(weights[f])}</span></div>
+          <input type="range" min="0" max="1" step="0.01" value="${n(state.weights[f] || 0.25)}" data-weight-feature="${f}" />
+        </div>`).join('');
+    }
+
+    function renderMethodTabs() {
+      const titles = { method1: 'Метод 1', method2: 'Метод 2', method3: 'Метод 3', method4: 'Метод 4', method5: 'Метод 5' };
+      el('methodTabs').innerHTML = Object.entries(titles).map(([key, title]) => `<button class="tab-btn ${state.selectedMethod === key ? 'active' : ''}" data-method="${key}">${title}</button>`).join('');
+      const options = state.newRows.map(r => `<option value="${r.id}" ${state.selectedObject === r.id ? 'selected' : ''}>${r.id}</option>`).join('');
+      el('selectedObject').innerHTML = options;
+      const top = el('selectedObjectTop');
+      if (top) top.innerHTML = options;
+      const divider = el('dividerFeature');
+      if (divider) divider.innerHTML = Array.from({ length: state.featureCount }, (_, i) => `X${i + 1}`).map(f => `<option value="${f}" ${state.dividerFeature === f ? 'selected' : ''}>${f}</option>`).join('');
+      el('featureCount').value = String(state.featureCount);
+      el('classCount').value = String(state.classCount);
+      el('statObjects').textContent = state.sourceRows.length;
+      el('statNewObjects').textContent = state.newRows.length;
+      el('statFeatures').textContent = state.featureCount;
+      el('statClasses').textContent = state.classCount;
+    }
+
+    function explanationFor(methodKey, selectedResult, models, weights) {
+      const obj = selectedResult.object;
+      const modelMap = Object.fromEntries(models.map(m => [m.className, m]));
+      return selectedResult.scores[methodKey].map(score => {
+        const model = modelMap[score.className];
+        const centroid = model.centroid;
+        let body = '';
+        if (methodKey === 'method1') {
+          body = `Центр ${score.className} = (${metricFeatures().map(f => f4(centroid[f])).join(', ')})\n` +
+            score.parts.map(p => `(${f4(obj[p.feature])} − ${f4(centroid[p.feature])})² = ${f4(p.value)}`).join('\n') +
+            `\nρ = √${f4(score.raw)} = ${f4(score.score)}`;
+        } else if (methodKey === 'method2') {
+          body = `Центр ${score.className} = (${metricFeatures().map(f => f4(centroid[f])).join(', ')})\n` +
+            score.parts.map(p => `${p.feature}: ${f4(weights[p.feature])} × (${f4(obj[p.feature])} − ${f4(centroid[p.feature])})² = ${f4(p.value)}`).join('\n') +
+            `\nρʷ = √${f4(score.raw)} = ${f4(score.score)}`;
+        } else if (methodKey === 'method3') {
+          body = `Центр ${score.className} = (${metricFeatures().map(f => f4(centroid[f])).join(', ')})\n` +
+            score.parts.map(p => `${f4(p.left)} × ${f4(p.right)} = ${f4(p.value)}`).join('\n') +
+            `\nβ = ${f4(score.score)}`;
+        } else if (methodKey === 'method4') {
+          body = `β = ${f4(score.beta)}\nΣM = ${f4(score.sumM)}\nΣ${score.className} = ${f4(score.sumC)}\nn = ${metricFeatures().length}\nr = ${f4(score.score)}`;
+        } else {
+          body = `β = ${f4(score.beta)}\n‖M‖ = ${f4(score.normM)}\n‖${score.className}‖ = ${f4(score.normC)}\ncos φ = ${f4(score.score)}`;
+        }
+        return `
+          <div class="class-block">
+            <div class="class-title"><span class="dot" style="background:${COLORS[score.className]}"></span>Класс ${score.className}</div>
+            <div class="mono">${body}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderMethodObjects(data) {
+      const config = METHOD_CONFIG[state.selectedMethod];
+      el('methodTitle').textContent = config.title;
+      el('methodFormula').textContent = config.formula;
+      el('methodObjects').innerHTML = data.results.map(result => {
+        const scores = result.scores[state.selectedMethod];
+        const best = bestScore(scores, config.mode);
+        return `
+          <div class="object-card">
+            <div class="object-card-head">
+              <div><strong style="font-size:18px;">Объект ${result.id}</strong><div class="sub" style="margin-top:4px;">X1=${result.object.X1}, X2=${result.object.X2}, X3=${result.object.X3}, X4=${result.object.X4}</div></div>
+              <div>${badge(best.className)}</div>
+            </div>
+            <div class="explanation">${explanationFor(state.selectedMethod, result, data.models, data.weights)}</div>
+            <div class="summary-line">${result.id} ∈ Класс ${best.className} ${badge(best.className)} <span style="font-weight:500;color:#b6c7e1;">(значение = ${f4(best.score)})</span></div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderSummaryTable(results) {
+      el('summaryTableWrap').innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Объект</th>
+              <th>Метод 1</th>
+              <th>Метод 2</th>
+              <th>Метод 3</th>
+              <th>Метод 4</th>
+              <th>Метод 5</th>
+              <th>Итог</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${results.map(row => `
+              <tr>
+                <td>${row.id}</td>
+                ${['method1','method2','method3','method4','method5'].map(m => `<td>${badge(row.winners[m])}</td>`).join('')}
+                <td>${badge(row.finalClass)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    function renderCharts(data) {
+      const splitDatasets = data.models.map((model, index) => ({
+        label: `Класс ${model.className}`,
+        data: data.classified.filter(r => r.className === model.className).map(r => ({ x: r.X5, y: data.models.length - index })),
+        pointBackgroundColor: COLORS[model.className],
+        pointBorderColor: COLORS[model.className],
+        pointRadius: 7,
+      }));
+
+      if (splitChart) splitChart.destroy();
+      splitChart = new Chart(el('splitChart'), {
+        type: 'scatter',
+        data: { datasets: splitDatasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#eef4ff' } } },
+          scales: {
+            x: { ticks: { color: '#aebfda' }, grid: { color: 'rgba(255,255,255,0.08)' } },
+            y: {
+              min: 0.5,
+              max: state.classCount + 0.5,
+              ticks: { stepSize: 1, color: '#aebfda', callback: (value) => CLASS_NAMES[state.classCount - value] || '' },
+              grid: { color: 'rgba(255,255,255,0.08)' }
+            }
+          }
+        }
+      });
+
+      if (radarChart) radarChart.destroy();
+      radarChart = new Chart(el('radarChart'), {
+        type: 'radar',
+        data: {
+          labels: metricFeatures(),
+          datasets: data.models.map(model => ({
+            label: `Класс ${model.className}`,
+            data: metricFeatures().map(f => model.centroid[f]),
+            borderColor: COLORS[model.className],
+            backgroundColor: COLORS[model.className] + '22',
+            pointBackgroundColor: COLORS[model.className],
+            pointRadius: 3,
+            borderWidth: 2,
+            fill: true,
+          }))
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: '#eef4ff' } } },
+          scales: {
+            r: {
+              angleLines: { color: 'rgba(255,255,255,0.08)' },
+              grid: { color: 'rgba(255,255,255,0.08)' },
+              pointLabels: { color: '#eef4ff' },
+              ticks: { color: '#aebfda', backdropColor: 'transparent' }
+            }
+          }
+        }
+      });
+    }
+
+    function renderMethodChart(data) {
+      const selected = data.results.find(r => r.id === state.selectedObject) || data.results[0];
+      const scores = selected.scores[state.selectedMethod];
+      const config = METHOD_CONFIG[state.selectedMethod];
+      if (methodChart) methodChart.destroy();
+      methodChart = new Chart(el('methodChart'), {
+        type: 'bar',
+        data: {
+          labels: scores.map(s => `Класс ${s.className}`),
+          datasets: [{ data: scores.map(s => s.score), backgroundColor: scores.map(s => COLORS[s.className]), borderRadius: 14 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#eef4ff' }, grid: { display: false } },
+            y: { ticks: { color: '#aebfda' }, grid: { color: 'rgba(255,255,255,0.08)' } }
+          }
+        }
+      });
+      el('methodNote').innerHTML = `${config.note}<br><br><strong>На графике:</strong> объект ${selected.id}. Лучший класс в активном методе — ${selected.winners[state.selectedMethod]}.`;
+    }
+
+    function bindSidebar() {
+      const buttons = Array.from(document.querySelectorAll('.side-btn'));
+      const sections = buttons.map(btn => document.getElementById(btn.dataset.target)).filter(Boolean);
+
+      buttons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(btn.dataset.target);
+          if (!target) return;
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          buttons.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      let ticking = false;
+      const updateActive = () => {
+        const offset = 120;
+        let currentId = sections[0]?.id;
+        for (const section of sections) {
+          const top = section.getBoundingClientRect().top;
+          if (top - offset <= 0) currentId = section.id;
+        }
+        buttons.forEach(btn => btn.classList.toggle('active', btn.dataset.target === currentId));
+        ticking = false;
+      };
+
+      window.addEventListener('scroll', () => {
+        if (!ticking) {
+          window.requestAnimationFrame(updateActive);
+          ticking = true;
+        }
+      }, { passive: true });
+    }
+
+    function bindDynamic() {
+      document.querySelectorAll('[data-method]').forEach(btn => {
+        btn.onclick = () => { state.selectedMethod = btn.dataset.method; renderAll(); };
+      });
+      document.querySelectorAll('[data-weight-feature]').forEach(input => {
+        input.oninput = (e) => { state.weights[e.target.dataset.weightFeature] = n(e.target.value); renderAll(); };
+      });
+      document.querySelectorAll('[data-type="source"]').forEach(input => {
+        input.oninput = (e) => {
+          const row = Number(e.target.dataset.row);
+          const feature = e.target.dataset.feature;
+          state.sourceRows[row][feature] = n(e.target.value);
+          renderAll();
+        };
+      });
+      document.querySelectorAll('[data-type="new"]').forEach(input => {
+        input.oninput = (e) => {
+          const row = Number(e.target.dataset.row);
+          const feature = e.target.dataset.feature;
+          state.newRows[row][feature] = n(e.target.value);
+          renderAll();
+        };
+      });
+    }
+
+    function renderMethodTabs() {
+      const titles = { method1: 'Метод 1', method2: 'Метод 2', method3: 'Метод 3', method4: 'Метод 4', method5: 'Метод 5' };
+      el('methodTabs').innerHTML = Object.entries(titles).map(([key, title]) => `<button class="tab-btn ${state.selectedMethod === key ? 'active' : ''}" data-method="${key}">${title}</button>`).join('');
+      el('selectedObject').innerHTML = state.newRows.map(r => `<option value="${r.id}" ${state.selectedObject === r.id ? 'selected' : ''}>${r.id}</option>`).join('');
+    }
+
+    function renderAll() {
+      const data = computeAll();
+      renderSourceTable();
+      renderNewTable();
+      renderMethodTabs();
+      renderRanges(data.ranges, data);
+      renderWeightsBox(data.weights);
+      renderSummaryTable(data.results);
+      renderCharts(data);
+      renderMethodObjects(data);
+      renderMethodChart(data);
+      bindDynamic();
+    }
+
+    function parseDelimitedText(text) {
+      const lines = text.trim().split(/\r?\n/).filter(Boolean);
+      const cells = lines.map(line => line.split(/[;,\t]/).map(v => v.trim()));
+      const headers = cells[0];
+      return cells.slice(1).map(line => {
+        const row = {};
+        headers.forEach((h, i) => row[h] = line[i] ?? '');
+        return row;
+      });
+    }
+
+    function importData() {
+      const text = el('importArea').value.trim();
+      if (!text) return;
+      try {
+        const rows = parseDelimitedText(text);
+        const sourceRows = rows.filter(r => Object.prototype.hasOwnProperty.call(r, 'X5')).map((row, idx) => ({ id: row.id || String(idx + 1), X1: n(row.X1), X2: n(row.X2), X3: n(row.X3), X4: n(row.X4), X5: n(row.X5) }));
+        const newRows = rows.filter(r => !Object.prototype.hasOwnProperty.call(r, 'X5')).map((row, idx) => ({ id: row.id || `M${idx + 1}`, X1: n(row.X1), X2: n(row.X2), X3: n(row.X3), X4: n(row.X4) }));
+        if (sourceRows.length) state.sourceRows = sourceRows;
+        if (newRows.length) state.newRows = newRows;
+        state.selectedObject = state.newRows[0]?.id || 'M1';
+        el('importArea').value = '';
+        renderAll();
+      } catch (err) {
+        alert('Не удалось импортировать данные. Используйте CSV, TSV или разделитель ;');
+      }
+    }
+
+    function exportJson() {
+      const payload = computeAll();
+      const blob = new Blob([JSON.stringify({ state, payload }, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'task1-classification-results.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function resetTask1() {
+      state = {
+        featureCount: 5,
+        classCount: 3,
+        dividerFeature: 'X5',
+        selectedObject: 'M1',
+        selectedMethod: 'method1',
+        sourceRows: structuredClone(TASK1_SOURCE),
+        newRows: structuredClone(TASK1_NEW),
+        weights: { X1: 0.25, X2: 0.25, X3: 0.25, X4: 0.25 }
+      };
+      renderAll();
+    }
+
+    el('selectedObject').addEventListener('change', (e) => { state.selectedObject = e.target.value; renderAll(); });
+    el('selectedObjectTop').addEventListener('change', (e) => { state.selectedObject = e.target.value; renderAll(); });
+    el('featureCount').addEventListener('change', (e) => {
+      const nextCount = Number(e.target.value);
+      state.featureCount = nextCount;
+      const allFeatures = Array.from({ length: nextCount }, (_, i) => `X${i + 1}`);
+      if (!allFeatures.includes(state.dividerFeature)) state.dividerFeature = allFeatures[allFeatures.length - 1];
+      state.sourceRows = state.sourceRows.map((row, idx) => {
+        const next = { id: row.id || String(idx + 1) };
+        allFeatures.forEach(f => next[f] = n(row[f]));
+        return next;
+      });
+      const metrics = metricFeatures();
+      state.newRows = state.newRows.map((row, idx) => {
+        const next = { id: row.id || `M${idx + 1}` };
+        metrics.forEach(f => next[f] = n(row[f]));
+        return next;
+      });
+      metrics.forEach(f => { if (!(f in state.weights)) state.weights[f] = 1 / metrics.length; });
+      renderAll();
+    });
+    el('classCount').addEventListener('change', (e) => { state.classCount = Number(e.target.value); renderAll(); });
+    el('dividerFeature').addEventListener('change', (e) => {
+      state.dividerFeature = e.target.value;
+      const metrics = metricFeatures();
+      state.newRows = state.newRows.map((row, idx) => {
+        const next = { id: row.id || `M${idx + 1}` };
+        metrics.forEach(f => next[f] = n(row[f]));
+        return next;
+      });
+      renderAll();
+    });
+    el('calculateBtn').addEventListener('click', renderAll);
+    const inlineCalc = el('calculateBtnInline');
+    if (inlineCalc) inlineCalc.addEventListener('click', renderAll);
+    el('exportBtn').addEventListener('click', exportJson);
+    el('resetBtn').addEventListener('click', resetTask1);
+    el('loadExampleBtn').addEventListener('click', resetTask1);
+    el('focusMethodsBtn').addEventListener('click', () => document.getElementById('section-methods').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    const addSource = el('addSourceRowBtn');
+    if (addSource) addSource.addEventListener('click', () => {
+      const next = { id: String(state.sourceRows.length + 1) };
+      Array.from({ length: state.featureCount }, (_, i) => `X${i + 1}`).forEach(f => next[f] = 0);
+      state.sourceRows.push(next);
+      renderAll();
+    });
+    const addNew = el('addNewRowBtn');
+    if (addNew) addNew.addEventListener('click', () => {
+      const next = { id: `M${state.newRows.length + 1}` };
+      metricFeatures().forEach(f => next[f] = 0);
+      state.newRows.push(next);
+      renderAll();
+    });
+
+    bindSidebar();
+    renderAll();
+  </script>
+</body>
+</html>
